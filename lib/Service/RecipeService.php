@@ -553,6 +553,20 @@ class RecipeService {
 	}
 
 	/**
+	 * Get if pages without recipe data may be imported with the help of a language model
+	 */
+	public function getAiImport(): bool {
+		return $this->userConfigHelper->getAiImport();
+	}
+
+	/**
+	 * Set if pages without recipe data may be imported with the help of a language model
+	 */
+	public function setAiImport(bool $value): void {
+		$this->userConfigHelper->setAiImport($value);
+	}
+
+	/**
 	 * Should image be printed with the recipe
 	 * @return bool
 	 */

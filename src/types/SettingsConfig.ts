@@ -9,4 +9,6 @@ export interface SettingsConfig {
 	visibleInfoBlocks: Record<string, boolean>;
 	update_interval: number;
 	folder: string;
+	ai_import: boolean;
+	ai_import_available: boolean;
 }

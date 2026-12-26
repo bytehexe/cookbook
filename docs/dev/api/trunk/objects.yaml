@@ -70,6 +70,15 @@ Config:
       description: True, if the user wished to print the recipe images with the rest of the recipes
     visibleInfoBlocks:
       $ref: "#/VisibleInfoBlocks"
+    ai_import:
+      type: boolean
+      example: false
+      description: True, if pages without recipe data may be imported with the help of a language model
+    ai_import_available:
+      type: boolean
+      readOnly: true
+      example: true
+      description: True, if the administrator has set up a provider for text tasks
 
 Error:
   type: object

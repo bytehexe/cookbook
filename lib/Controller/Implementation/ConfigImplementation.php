@@ -8,6 +8,7 @@ namespace OCA\Cookbook\Controller\Implementation;
 
 use OCA\Cookbook\Helper\RestParameterParser;
 use OCA\Cookbook\Helper\UserFolderHelper;
+use OCA\Cookbook\Service\AiTextService;
 use OCA\Cookbook\Service\DbCacheService;
 use OCA\Cookbook\Service\RecipeService;
 use OCP\AppFramework\Http;
@@ -28,6 +29,7 @@ class ConfigImplementation {
 		DbCacheService $dbCacheService,
 		RestParameterParser $restParser,
 		UserFolderHelper $userFolder,
+		private AiTextService $aiTextService,
 	) {
 		$this->service = $recipeService;
 		$this->dbCacheService = $dbCacheService;
@@ -50,6 +52,8 @@ class ConfigImplementation {
 			'update_interval' => $this->dbCacheService->getSearchIndexUpdateInterval(),
 			'print_image' => $this->service->getPrintImage(),
 			self::KEY_VISIBLE_INFO_BLOCKS => $this->service->getVisibleInfoBlocks(),
+			'ai_import' => $this->service->getAiImport(),
+			'ai_import_available' => $this->aiTextService->isAvailable(),
 		], Http::STATUS_OK);
 	}
 
@@ -77,6 +81,11 @@ class ConfigImplementation {
 
 		if (isset($data['print_image'])) {
 			$this->service->setPrintImage((bool)$data['print_image']);
+		}
+
+		if (isset($data['ai_import'])) {
+			// Form encoded requests send "false" as text, which must not turn the import on.
+			$this->service->setAiImport(filter_var($data['ai_import'], FILTER_VALIDATE_BOOLEAN));
 		}
 
 		if (isset($data[self::KEY_VISIBLE_INFO_BLOCKS])) {

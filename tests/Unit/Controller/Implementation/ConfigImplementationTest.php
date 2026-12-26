@@ -9,6 +9,7 @@ namespace OCA\Cookbook\tests\Unit\Controller\Implementation;
 use OCA\Cookbook\Controller\Implementation\ConfigImplementation;
 use OCA\Cookbook\Helper\RestParameterParser;
 use OCA\Cookbook\Helper\UserFolderHelper;
+use OCA\Cookbook\Service\AiTextService;
 use OCA\Cookbook\Service\DbCacheService;
 use OCA\Cookbook\Service\RecipeService;
 use OCP\AppFramework\Http\DataResponse;
@@ -41,6 +42,10 @@ class ConfigImplementationTest extends TestCase {
 	 * @var UserFolderHelper|MockObject
 	 */
 	private $userFolder;
+	/**
+	 * @var AiTextService|MockObject
+	 */
+	private $aiTextService;
 
 	public function setUp(): void {
 		parent::setUp();
@@ -50,11 +55,14 @@ class ConfigImplementationTest extends TestCase {
 		$this->restParser = $this->createMock(RestParameterParser::class);
 		$this->userFolder = $this->createMock(UserFolderHelper::class);
 
+		$this->aiTextService = $this->createMock(AiTextService::class);
+
 		$this->sut = new ConfigImplementation(
 			$this->recipeService,
 			$this->dbCacheService,
 			$this->restParser,
-			$this->userFolder
+			$this->userFolder,
+			$this->aiTextService
 		);
 	}
 
@@ -93,11 +101,16 @@ class ConfigImplementationTest extends TestCase {
 			'update_interval' => $interval,
 			'print_image' => $printImage,
 			'visibleInfoBlocks' => [],
+			'ai_import' => true,
+			'ai_import_available' => false,
 		];
 
 		$this->userFolder->method('getPath')->willReturn($folder);
 		$this->dbCacheService->method('getSearchIndexUpdateInterval')->willReturn($interval);
 		$this->recipeService->method('getPrintImage')->willReturn($printImage);
+
+		$this->recipeService->method('getAiImport')->willReturn(true);
+		$this->aiTextService->method('isAvailable')->willReturn(false);
 
 		/**
 		 * @var DataResponse $response
@@ -106,6 +119,29 @@ class ConfigImplementationTest extends TestCase {
 
 		$this->assertEquals(200, $response->getStatus());
 		$this->assertEquals($expectedData, $response->getData());
+	}
+
+	public static function dataProviderAiImport(): array {
+		return [
+			'on' => [['ai_import' => 1], true],
+			'off' => [['ai_import' => 0], false],
+			'off as text' => [['ai_import' => 'false'], false],
+			'on as text' => [['ai_import' => 'true'], true],
+			'unchanged' => [[], null],
+		];
+	}
+
+	/** @dataProvider dataProviderAiImport */
+	public function testConfigAiImport(array $data, ?bool $expected): void {
+		$this->restParser->method('getParameters')->willReturn($data);
+
+		if ($expected === null) {
+			$this->recipeService->expects($this->never())->method('setAiImport');
+		} else {
+			$this->recipeService->expects($this->once())->method('setAiImport')->with($expected);
+		}
+
+		$this->assertEquals(200, $this->sut->config()->getStatus());
 	}
 
 	/**

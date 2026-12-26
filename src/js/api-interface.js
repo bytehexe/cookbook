@@ -122,6 +122,10 @@ function updateVisibleInfoBlocks(visibleInfoBlocks) {
     return instance.post(`${baseUrl}/config`, { visibleInfoBlocks });
 }
 
+function updateAiImportSetting(enabled) {
+    return instance.post(`${baseUrl}/config`, { ai_import: enabled ? 1 : 0 });
+}
+
 function reindex() {
     return instance.post(`${baseUrl}/reindex`);
 }
@@ -148,6 +152,9 @@ export default {
     },
     config: {
         get: getConfig,
+        aiImport: {
+            update: updateAiImportSetting,
+        },
         directory: {
             update: updateRecipeDirectory,
         },

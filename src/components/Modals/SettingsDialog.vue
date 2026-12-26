@@ -164,6 +164,43 @@ SPDX-License-Identifier: AGPL-3.0-only OR AGPL-3.0-or-later
             </fieldset>
         </NcAppSettingsSection>
         <NcAppSettingsSection
+            id="settings-ai-import"
+            :name="t('cookbook', 'AI import')"
+            class="app-settings-section"
+        >
+            <fieldset>
+                <legend class="settings-info-blocks__legend">
+                    {{
+                        /* prettier-ignore */
+                        t('cookbook', 'The text of a page without recipe data is sent to the AI provider set up by your administrator, which may be an external service. Nextcloud keeps it with the task for a while.')
+                    }}
+                </legend>
+                <ul>
+                    <li>
+                        <input
+                            id="recipe-ai-import"
+                            v-model="aiImport"
+                            type="checkbox"
+                            class="checkbox"
+                            :disabled="!aiImportAvailable && !aiImport"
+                        />
+                        <label for="recipe-ai-import">
+                            {{
+                                /* prettier-ignore */
+                                t('cookbook', 'Use AI to import pages without recipe data')
+                            }}
+                        </label>
+                    </li>
+                    <li v-if="!aiImportAvailable">
+                        {{
+                            /* prettier-ignore */
+                            t('cookbook', 'No AI text provider is set up. Ask your administrator.')
+                        }}
+                    </li>
+                </ul>
+            </fieldset>
+        </NcAppSettingsSection>
+        <NcAppSettingsSection
             id="debug"
             :name="t('cookbook', 'Frontend debug settings')"
             class="app-settings-section"
@@ -235,6 +272,14 @@ const visibleInfoBlocksDecode = (obj: Record<string, boolean>) =>
 /**
  * @type {import('vue').Ref<boolean>}
  */
+const aiImport = ref(false);
+/**
+ * @type {import('vue').Ref<boolean>}
+ */
+const aiImportAvailable = ref(false);
+/**
+ * @type {import('vue').Ref<boolean>}
+ */
 const isOpen = ref(false);
 /**
  * @type {import('vue').Ref<boolean>}
@@ -284,6 +329,26 @@ watch(
                 t('cookbook','Could not set preference for image printing'),
             );
             printImage.value = oldVal;
+        }
+    },
+);
+
+watch(
+    () => aiImport.value,
+    async (newVal, oldVal) => {
+        // Avoid infinite loop on page load and when resetting value after failed submit
+        if (!writeChanges.value) {
+            return;
+        }
+        try {
+            await api.config.aiImport.update(newVal);
+            await legacyStore.refreshConfig();
+        } catch {
+            await showSimpleAlertModal(
+                t('cookbook', 'Error'),
+                t('cookbook', 'Could not set preference for AI import'),
+            );
+            aiImport.value = oldVal;
         }
     },
 );
@@ -435,6 +500,8 @@ const handleShowSettings = () => {
     if (!config) return;
 
     printImage.value = config.print_image;
+    aiImport.value = config.ai_import;
+    aiImportAvailable.value = config.ai_import_available;
     visibleInfoBlocks.value = visibleInfoBlocksDecode(config.visibleInfoBlocks);
     showFiltersInRecipeList.value =
         legacyStore.localSettings.showFiltersInRecipeList;
