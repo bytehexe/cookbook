@@ -91,7 +91,18 @@ Recipes can be imported by entering the URL to a recipe in the text-input field 
 
 <img src="assets/create_import.png" alt="Recipe-import field" width="200px" />
 
-However, the Cookbook app requires the recipe site to support the [schema.org recipe standard](https://www.schema.org/Recipe)’s JSON+LD meta data. Those websites which don't provide the required data are currently not supported.
+However, the Cookbook app requires the recipe site to support the [schema.org recipe standard](https://www.schema.org/Recipe)’s JSON+LD meta data. Websites which don't provide the required data can only be imported with the optional AI import.
+
+### AI import for websites without recipe data
+
+The AI import lets a language model find the recipe on a page without recipe data. It is **off by default**; enable it in the Cookbook settings under "AI import".
+
+- **Requirement:** your administrator has to set up an AI provider for text tasks in Nextcloud, for example the "OpenAI and LocalAI integration" app, which can use a local Ollama server.
+- **Privacy:** the text of the page is sent to that provider, which may be an external service. Nextcloud keeps it with the task for a while.
+- **What the model does:** it only points at lines of the page. Cookbook copies these lines, so nothing is translated or reworded.
+- **Check the result:** the model may leave out or mix up lines. Imported recipes carry the keyword "AI import"; compare them with the original page. Cooking and preparation times are not filled in.
+- **Limits:** ingredients mentioned only within running text are not split into a list, and very long pages are rejected.
+- **Models:** tried with `gemma4:12b`; smaller models miss lines more often. Set the context length of your model server to at least 16384, otherwise long pages may be cut off. Reasoning models think before they answer, so allow several thousand output tokens; with less the answer can be empty.
 
 ## Sharing Recipes
 
