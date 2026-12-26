@@ -6,9 +6,12 @@
 
 namespace OCA\Cookbook\Service;
 
+use OCA\Cookbook\Exception\AiImportException;
 use OCA\Cookbook\Exception\HtmlParsingException;
+use OCA\Cookbook\Helper\HTMLParser\AiRecipeParser;
 use OCA\Cookbook\Helper\HTMLParser\HttpJsonLdParser;
 use OCA\Cookbook\Helper\HTMLParser\HttpMicrodataParser;
+use OCA\Cookbook\Helper\UserConfigHelper;
 use OCP\IL10N;
 use Psr\Log\LoggerInterface;
 
@@ -28,6 +31,9 @@ class RecipeExtractionService {
 	public function __construct(
 		HttpJsonLdParser $jsonParser,
 		HttpMicrodataParser $microdataParser,
+		private AiRecipeParser $aiParser,
+		private AiTextService $aiTextService,
+		private UserConfigHelper $userConfigHelper,
 		IL10N $l10n,
 		LoggerInterface $logger,
 	) {
@@ -51,6 +57,16 @@ class RecipeExtractionService {
 				return $parser->parse($document);
 			} catch (HtmlParsingException $ex) {
 				$failures[] = "{$parser->getName()}: {$ex->getMessage()}";
+			}
+		}
+
+		if ($this->userConfigHelper->getAiImport() && $this->aiTextService->isAvailable()) {
+			try {
+				return $this->aiParser->parse($document);
+			} catch (HtmlParsingException $ex) {
+				$failures[] = "{$this->aiParser->getName()}: {$ex->getMessage()}";
+			} catch (AiImportException $ex) {
+				throw new HtmlParsingException($ex->getMessage(), 0, $ex);
 			}
 		}
 

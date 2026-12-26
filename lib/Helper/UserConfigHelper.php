@@ -45,6 +45,7 @@ class UserConfigHelper {
 	protected const KEY_PRINT_IMAGE = 'print_image';
 	protected const KEY_VISIBLE_INFO_BLOCKS = 'visible_info_blocks';
 	protected const KEY_FOLDER = 'folder';
+	protected const KEY_AI_IMPORT = 'ai_import';
 
 	/**
 	 * Checks if the user is logged in and the configuration can be obtained at all
@@ -158,6 +159,24 @@ class UserConfigHelper {
 		} else {
 			$this->setRawValue(self::KEY_PRINT_IMAGE, '0');
 		}
+	}
+
+	/**
+	 * Check if pages without recipe data may be imported with the help of a language model
+	 *
+	 * @throws UserNotLoggedInException if no user is logged in
+	 */
+	public function getAiImport(): bool {
+		return $this->getRawValue(self::KEY_AI_IMPORT) === '1';
+	}
+
+	/**
+	 * Allow or forbid the import with the help of a language model
+	 *
+	 * @throws UserNotLoggedInException if no user is logged in
+	 */
+	public function setAiImport(bool $value): void {
+		$this->setRawValue(self::KEY_AI_IMPORT, $value ? '1' : '0');
 	}
 
 	/**

@@ -6,9 +6,13 @@
 
 namespace OCA\Cookbook\tests\Unit\Service;
 
+use OCA\Cookbook\Exception\AiImportException;
 use OCA\Cookbook\Exception\HtmlParsingException;
+use OCA\Cookbook\Helper\HTMLParser\AiRecipeParser;
 use OCA\Cookbook\Helper\HTMLParser\HttpJsonLdParser;
 use OCA\Cookbook\Helper\HTMLParser\HttpMicrodataParser;
+use OCA\Cookbook\Helper\UserConfigHelper;
+use OCA\Cookbook\Service\AiTextService;
 use OCA\Cookbook\Service\RecipeExtractionService;
 use OCP\IL10N;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -69,7 +73,15 @@ class RecipeExtractionServiceTest extends TestCase {
 		}
 
 		$logger = $this->createStub(LoggerInterface::class);
-		$sut = new RecipeExtractionService($jsonParser, $microdataParser, $this->l, $logger);
+		$sut = new RecipeExtractionService(
+			$jsonParser,
+			$microdataParser,
+			$this->createStub(AiRecipeParser::class),
+			$this->createStub(AiTextService::class),
+			$this->createStub(UserConfigHelper::class),
+			$this->l,
+			$logger
+		);
 
 		try {
 			$ret = $sut->parse($document);
@@ -78,6 +90,76 @@ class RecipeExtractionServiceTest extends TestCase {
 		} catch (HtmlParsingException $ex) {
 			$this->assertTrue($exceptionExpected);
 		}
+	}
+
+	/** Build the service where JSON-LD finds $schema (or nothing) and microdata finds nothing */
+	private function aiService(AiRecipeParser $ai, bool $enabled, ?array $schema = null, bool $available = true): RecipeExtractionService {
+		$textService = $this->createStub(AiTextService::class);
+		$textService->method('isAvailable')->willReturn($available);
+		$json = $this->createStub(HttpJsonLdParser::class);
+		if ($schema === null) {
+			$json->method('parse')->willThrowException(new HtmlParsingException());
+		} else {
+			$json->method('parse')->willReturn($schema);
+		}
+		$microdata = $this->createStub(HttpMicrodataParser::class);
+		$microdata->method('parse')->willThrowException(new HtmlParsingException());
+		$config = $this->createStub(UserConfigHelper::class);
+		$config->method('getAiImport')->willReturn($enabled);
+		$l = $this->createStub(IL10N::class);
+		$l->method('t')->willReturnArgument(0);
+
+		return new RecipeExtractionService($json, $microdata, $ai, $textService, $config, $l, $this->createStub(LoggerInterface::class));
+	}
+
+	public function testAiNotCalledWithoutProvider(): void {
+		$ai = $this->createMock(AiRecipeParser::class);
+		$ai->expects($this->never())->method('parse');
+
+		$this->expectException(HtmlParsingException::class);
+		$this->expectExceptionMessage('No parser found for the given import.');
+		$this->aiService($ai, true, null, false)->parse(new \DOMDocument());
+	}
+
+	public function testAiNotCalledWhenSettingOff(): void {
+		$ai = $this->createMock(AiRecipeParser::class);
+		$ai->expects($this->never())->method('parse');
+
+		$this->expectException(HtmlParsingException::class);
+		$this->expectExceptionMessage('No parser found for the given import.');
+		$this->aiService($ai, false)->parse(new \DOMDocument());
+	}
+
+	public function testAiNotCalledWhenSchemaFound(): void {
+		$ai = $this->createMock(AiRecipeParser::class);
+		$ai->expects($this->never())->method('parse');
+
+		$this->assertSame(['name' => 'x'], $this->aiService($ai, true, ['name' => 'x'])->parse(new \DOMDocument()));
+	}
+
+	public function testAiFallback(): void {
+		$ai = $this->createMock(AiRecipeParser::class);
+		$ai->expects($this->once())->method('parse')->willReturn(['name' => 'y']);
+
+		$this->assertSame(['name' => 'y'], $this->aiService($ai, true)->parse(new \DOMDocument()));
+	}
+
+	public function testAiFailureMessageIsShown(): void {
+		$ai = $this->createStub(AiRecipeParser::class);
+		$ai->method('parse')->willThrowException(new AiImportException('The page is too long for the AI import.'));
+
+		$this->expectException(HtmlParsingException::class);
+		$this->expectExceptionMessage('The page is too long for the AI import.');
+		$this->aiService($ai, true)->parse(new \DOMDocument());
+	}
+
+	public function testAiFindsNoRecipe(): void {
+		$ai = $this->createStub(AiRecipeParser::class);
+		$ai->method('parse')->willThrowException(new HtmlParsingException('nothing'));
+
+		$this->expectException(HtmlParsingException::class);
+		$this->expectExceptionMessage('No parser found for the given import.');
+		$this->aiService($ai, true)->parse(new \DOMDocument());
 	}
 
 	public static function dataProvider() {

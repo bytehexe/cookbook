@@ -132,6 +132,23 @@ class UserConfigHelperTest extends TestCase {
 		$this->assertTrue($this->dut->getPrintImage());
 	}
 
+	public function testAiImportUnset(): void {
+		$this->config->method('getUserValue')
+			->with($this->userId, 'cookbook', 'ai_import')
+			->willReturn('');
+
+		$this->assertFalse($this->dut->getAiImport());
+	}
+
+	public function testAiImport(): void {
+		$this->config->method('getUserValue')->willReturn('1');
+		$this->config->expects($this->once())->method('setUserValue')
+			->with($this->userId, 'cookbook', 'ai_import', '1');
+
+		$this->dut->setAiImport(true);
+		$this->assertTrue($this->dut->getAiImport());
+	}
+
 	public function testFolderName() {
 		$originalValue = '/Recipes';
 		$saveValue = '/My Recipes';
